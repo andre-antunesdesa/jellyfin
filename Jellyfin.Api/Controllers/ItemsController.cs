@@ -167,6 +167,7 @@ public class ItemsController : BaseJellyfinApiController
     /// <param name="subtitleLanguages">Optional. If specified, results will be filtered based on subtitle language. This allows multiple, comma delimited values.</param>
     /// <param name="enableTotalRecordCount">Optional. Enable the total record count.</param>
     /// <param name="enableImages">Optional, include image information in output.</param>
+    /// <param name="folderView">Preserve album subfolders and disable collection grouping for non-recursive requests.</param>
     /// <returns>A <see cref="QueryResult{BaseItemDto}"/> with the items.</returns>
     [HttpGet("Items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -258,7 +259,8 @@ public class ItemsController : BaseJellyfinApiController
         [FromQuery, ModelBinder(typeof(CommaDelimitedCollectionModelBinder))] string[] audioLanguages,
         [FromQuery, ModelBinder(typeof(CommaDelimitedCollectionModelBinder))] string[] subtitleLanguages,
         [FromQuery] bool enableTotalRecordCount = true,
-        [FromQuery] bool? enableImages = true)
+        [FromQuery] bool? enableImages = true,
+        [FromQuery] bool folderView = false)
     {
         var isApiKey = User.GetIsApiKey();
         // if api key is used (auth.IsApiKey == true), then `user` will be null throughout this method
@@ -378,6 +380,7 @@ public class ItemsController : BaseJellyfinApiController
             }
         }
 
+        var useFolderView = folderView && recursive != true;
         var query = new InternalItemsQuery(user)
         {
             IsPlayed = isPlayed,
@@ -391,7 +394,8 @@ public class ItemsController : BaseJellyfinApiController
             StartIndex = searchResultScores is null ? startIndex : null,
             IsMissing = isMissing,
             IsUnaired = isUnaired,
-            CollapseBoxSetItems = collapseBoxSetItems,
+            DisplayAlbumFolders = useFolderView,
+            CollapseBoxSetItems = useFolderView ? false : collapseBoxSetItems,
             NameLessThan = nameLessThan,
             NameStartsWith = nameStartsWith,
             NameStartsWithOrGreater = nameStartsWithOrGreater,
