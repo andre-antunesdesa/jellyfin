@@ -64,6 +64,34 @@ public sealed class ItemsControllerTests : IClassFixture<JellyfinApplicationFact
     }
 
     [Fact]
+    public async Task GetItems_FolderView_FiltersAndPagesByDirectoryName()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.AddAuthHeader(_accessToken ??= await AuthHelper.CompleteStartupAsync(client));
+
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var folder = new Folder { Name = "Classical", Path = path, Id = Guid.NewGuid() };
+        _factory.Services.GetRequiredService<ILibraryManager>().CreateItem(folder, null);
+        var album = new MusicAlbum { Name = "Symphonies", Path = Path.Combine(path, "Ludwig van Beethoven") };
+        folder.AddChild(album);
+        folder.AddChild(new Folder { Name = "Mozart", Path = Path.Combine(path, "Mozart") });
+
+        var url = $"Items?parentId={folder.Id}&sortBy=SortName&limit=1";
+        var token = TestContext.Current.CancellationToken;
+        var page = await client.GetFromJsonAsync<QueryResult<BaseItemDto>>(url + "&folderView=true", _jsonOptions, token);
+        Assert.NotNull(page);
+        Assert.Equal(album.Id, Assert.Single(page.Items).Id);
+
+        var filtered = await client.GetFromJsonAsync<QueryResult<BaseItemDto>>(url + "&folderView=true&nameStartsWith=L", _jsonOptions, token);
+        Assert.NotNull(filtered);
+        Assert.Equal(album.Id, Assert.Single(filtered.Items).Id);
+
+        var normal = await client.GetFromJsonAsync<QueryResult<BaseItemDto>>(url + "&nameStartsWith=S", _jsonOptions, token);
+        Assert.NotNull(normal);
+        Assert.Equal("Symphonies", Assert.Single(normal.Items).Name);
+    }
+
+    [Fact]
     public async Task GetItems_FolderView_KeepsMoviesInTheirDirectory()
     {
         var client = _factory.CreateClient();

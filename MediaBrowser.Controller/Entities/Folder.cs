@@ -1560,7 +1560,8 @@ namespace MediaBrowser.Controller.Entities
 
             // If Query.AlbumFolders is set, then enforce the format as per the db in that it permits sub-folders in music albums.
             IEnumerable<BaseItem> children = null;
-            if ((query?.DisplayAlbumFolders ?? false) && (this is MusicAlbum))
+            var folderView = query?.DisplayAlbumFolders == true;
+            if (folderView && this is MusicAlbum)
             {
                 children = Children;
                 query = null;
@@ -1572,12 +1573,36 @@ namespace MediaBrowser.Controller.Entities
                 children = GetEligibleChildrenForRecursiveChildren(user);
             }
 
+            if (folderView && !recursive)
+            {
+                children = children.Select(WithDirectorySortName);
+            }
+
             if (includeLinkedChildren)
             {
                 children = children.Concat(GetLinkedChildren(user)).ToArray();
             }
 
             return AddChildrenFromCollection(children, user, includeLinkedChildren, result, recursive, query, visitedFolders);
+        }
+
+        private static BaseItem WithDirectorySortName(BaseItem item)
+        {
+            if (item is not Folder folder || folder is not (MusicAlbum or MusicArtist) || !folder.IsFolder)
+            {
+                return item;
+            }
+
+            var name = folder.FileNameWithoutExtension;
+            if (string.IsNullOrEmpty(name) || name == folder.Name)
+            {
+                return item;
+            }
+
+            // Sort and filter by directory without changing the cached item or its metadata-based user data keys.
+            var copy = (Folder)folder.MemberwiseClone();
+            copy.ForcedSortName = name;
+            return copy;
         }
 
         private int AddChildrenFromCollection(IEnumerable<BaseItem> children, User user, bool includeLinkedChildren, Dictionary<Guid, BaseItem> result, bool recursive, InternalItemsQuery query, HashSet<Folder> visitedFolders)
